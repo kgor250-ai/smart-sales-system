@@ -107,6 +107,12 @@ def get_active_org_id(
     raw = request.headers.get("X-Organization-Id") or request.query_params.get("org_id")
     if raw and raw.isdigit():
         org = db.get(Organization, int(raw))
-        if org:
-            return org.id
+        if not org:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found.")
+        if org.id != current_user.organization_id and not org.is_demo:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access to this organization workspace is forbidden.",
+            )
+        return org.id
     return current_user.organization_id

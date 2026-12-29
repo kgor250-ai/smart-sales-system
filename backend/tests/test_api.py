@@ -411,3 +411,69 @@ def test_mandatory_17_step_scenario_and_demo_workspace(client: TestClient):
     demo_clear = client.post("/api/demo/clear", headers=admin_headers)
     assert demo_clear.status_code == 200
     assert demo_clear.json()["customers"] == 0
+
+
+def test_security_and_bug_fixes(client: TestClient):
+    admin_headers = _login(client, "admin@smartsales.local", "Admin@123")
+    sales_headers = _login(client, "sales@smartsales.local", "Sales@123")
+    mkt_headers = _login(client, "marketing@smartsales.local", "Marketing@123")
+
+    # 1. Security headers present
+    health_res = client.get("/api/health")
+    assert health_res.headers.get("x-content-type-options") == "nosniff"
+    assert health_res.headers.get("x-frame-options") == "DENY"
+
+    # 2. Open redirect / unsafe URL scheme blocked in campaigns
+    bad_camp = client.post(
+        "/api/campaigns",
+        json={
+            "name": "Bad URL",
+            "subject": "Test",
+            "message": "Test body",
+            "target_segment": "All",
+            "cta_url": "javascript:alert(1)",
+        },
+        headers=mkt_headers,
+    )
+    assert bad_camp.status_code == 422
+
+    # 3. ReportLab XML escaping in PDF (ampersand & angle brackets must not crash)
+    cust_res = client.post(
+        "/api/customers",
+        json={"name": "A & B <Enterprises>", "email": "ab.ent@example.com"},
+        headers=sales_headers,
+    )
+    assert cust_res.status_code == 201
+    prods = client.get("/api/products", headers=sales_headers).json()
+    q_res = client.post(
+        "/api/quotations",
+        json={
+            "customer_id": cust_res.json()["id"],
+            "notes": "Terms & Conditions <Net 14>",
+            "items": [{"product_id": prods[0]["id"], "quantity": 1}],
+        },
+        headers=sales_headers,
+    )
+    assert q_res.status_code == 201
+    q_id = q_res.json()["id"]
+    pdf_res = client.get(f"/api/quotations/{q_id}/pdf", headers=sales_headers)
+    assert pdf_res.status_code == 200
+    assert pdf_res.content.startswith(b"%PDF")
+
+    # 4. Cross-tenant isolation: demo user cannot access org 1 (production)
+    demo_load = client.post("/api/demo/load", headers=admin_headers)
+    assert demo_load.status_code == 200
+    demo_sales_headers = _login(client, "rohan.sales@bharatdemo.in", "DemoTeam@123")
+    cross_tenant = client.get(
+        "/api/customers",
+        headers={**demo_sales_headers, "X-Organization-Id": "1"},
+    )
+    assert cross_tenant.status_code == 403
+
+    # 5. Cross-org IDOR blocked on quotation update/delete
+    idor_patch = client.patch(
+        f"/api/quotations/{q_id}",
+        json={"notes": "Tampered"},
+        headers=demo_sales_headers,
+    )
+    assert idor_patch.status_code == 404

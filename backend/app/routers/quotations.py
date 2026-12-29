@@ -3,6 +3,7 @@ import smtplib
 import uuid
 from datetime import date, datetime, timezone
 from email.message import EmailMessage
+from xml.sax.saxutils import escape as xml_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
@@ -36,11 +37,15 @@ def _generate_quote_number() -> str:
     return f"QT-{date.today().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
 
 
-def _build_items_and_totals(db: Session, items_in: list, quote_discount_percent: float):
+def _build_items_and_totals(db: Session, items_in: list, quote_discount_percent: float, org_id: int):
     items: list[QuotationItem] = []
     subtotal = 0.0
     for item in items_in:
-        product = db.get(Product, item.product_id) if item.product_id else None
+        product = (
+            db.scalar(select(Product).where(Product.id == item.product_id, Product.organization_id == org_id))
+            if item.product_id
+            else None
+        )
         if item.product_id and not product:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Product ID {item.product_id} not found.")
         product_name = item.product_name or (product.name if product else None)
@@ -100,12 +105,14 @@ def _render_quotation_pdf(q: Quotation) -> bytes:
     buffer = io.BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=letter, topMargin=40, bottomMargin=40)
     styles = getSampleStyleSheet()
+    cust_name = xml_escape(q.customer.name if q.customer else "N/A")
+    cust_email = xml_escape(q.customer.email if q.customer else "")
     elements = [
         Paragraph("<b>SMART SALES SYSTEM — QUOTATION</b>", styles["Title"]),
         Spacer(1, 10),
-        Paragraph(f"<b>Quote Number:</b> {q.quote_number}", styles["Normal"]),
-        Paragraph(f"<b>Status:</b> {q.status}", styles["Normal"]),
-        Paragraph(f"<b>Customer:</b> {q.customer.name if q.customer else 'N/A'} ({q.customer.email if q.customer else ''})", styles["Normal"]),
+        Paragraph(f"<b>Quote Number:</b> {xml_escape(q.quote_number)}", styles["Normal"]),
+        Paragraph(f"<b>Status:</b> {xml_escape(q.status)}", styles["Normal"]),
+        Paragraph(f"<b>Customer:</b> {cust_name} ({cust_email})", styles["Normal"]),
         Paragraph(f"<b>Valid Until:</b> {q.valid_until.isoformat() if q.valid_until else 'N/A'}", styles["Normal"]),
         Spacer(1, 14),
     ]
@@ -142,7 +149,7 @@ def _render_quotation_pdf(q: Quotation) -> bytes:
     elements.append(table)
 
     if q.notes:
-        elements.extend([Spacer(1, 16), Paragraph(f"<b>Notes:</b> {q.notes}", styles["Normal"])])
+        elements.extend([Spacer(1, 16), Paragraph(f"<b>Notes:</b> {xml_escape(q.notes)}", styles["Normal"])])
 
     doc.build(elements)
     buffer.seek(0)
@@ -223,7 +230,7 @@ def create_quotation(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found.")
 
     items, subtotal, discount_amount, total_amount = _build_items_and_totals(
-        db, payload.items, payload.discount_percent
+        db, payload.items, payload.discount_percent, org_id
     )
     quotation = Quotation(
         organization_id=org_id,
@@ -261,18 +268,21 @@ def update_quotation(
     quotation_id: int,
     payload: QuotationUpdate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles("admin", "sales")),
+    org_id: int = Depends(get_active_org_id),
+    current_user: User = Depends(require_roles("admin", "sales")),
 ):
     quotation = db.scalar(
         select(Quotation)
         .options(selectinload(Quotation.customer), selectinload(Quotation.items), selectinload(Quotation.email_logs))
-        .where(Quotation.id == quotation_id)
+        .where(Quotation.id == quotation_id, Quotation.organization_id == org_id)
     )
     if not quotation:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quotation not found.")
 
     if payload.customer_id is not None:
-        customer = db.get(Customer, payload.customer_id)
+        customer = db.scalar(
+            select(Customer).where(Customer.id == payload.customer_id, Customer.organization_id == org_id)
+        )
         if not customer:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found.")
         quotation.customer_id = customer.id
@@ -289,7 +299,7 @@ def update_quotation(
     quotation.discount_percent = round(quote_disc, 2)
 
     if payload.items is not None:
-        items, subtotal, discount_amount, total_amount = _build_items_and_totals(db, payload.items, quote_disc)
+        items, subtotal, discount_amount, total_amount = _build_items_and_totals(db, payload.items, quote_disc, org_id)
         quotation.items.clear()
         quotation.items.extend(items)
         quotation.subtotal = subtotal
@@ -301,6 +311,10 @@ def update_quotation(
 
     db.commit()
     db.refresh(quotation)
+    record_activity(
+        db, org_id, current_user, "update", "quotation", quotation.id,
+        f"Updated quotation {quotation.quote_number}",
+    )
     return _serialize_quotation(db, quotation)
 
 
@@ -409,12 +423,13 @@ def convert_quotation_to_sale(
 def download_quotation_pdf(
     quotation_id: int,
     db: Session = Depends(get_db),
+    org_id: int = Depends(get_active_org_id),
     _: User = Depends(require_roles("admin", "sales")),
 ):
     quotation = db.scalar(
         select(Quotation)
         .options(selectinload(Quotation.customer), selectinload(Quotation.items))
-        .where(Quotation.id == quotation_id)
+        .where(Quotation.id == quotation_id, Quotation.organization_id == org_id)
     )
     if not quotation:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quotation not found.")
@@ -432,12 +447,13 @@ def send_quotation_email(
     quotation_id: int,
     payload: SendQuotationEmailRequest,
     db: Session = Depends(get_db),
+    org_id: int = Depends(get_active_org_id),
     current_user: User = Depends(require_roles("admin", "sales")),
 ):
     quotation = db.scalar(
         select(Quotation)
         .options(selectinload(Quotation.customer), selectinload(Quotation.items), selectinload(Quotation.email_logs))
-        .where(Quotation.id == quotation_id)
+        .where(Quotation.id == quotation_id, Quotation.organization_id == org_id)
     )
     if not quotation:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quotation not found.")
@@ -449,7 +465,7 @@ def send_quotation_email(
     subject = payload.subject or f"Quotation {quotation.quote_number} from Smart Sales System"
     body = payload.message or (
         f"Hello {quotation.customer.name if quotation.customer else 'Customer'},\n\n"
-        f"Please find attached quotation {quotation.quote_number} for a total of ${quotation.total_amount:,.2f}.\n"
+        f"Please find attached quotation {quotation.quote_number} for a total of Rs. {quotation.total_amount:,.2f}.\n"
         f"Valid until: {quotation.valid_until.isoformat() if quotation.valid_until else 'N/A'}.\n\n"
         "Best regards,\nSmart Sales Team"
     )
@@ -493,6 +509,10 @@ def send_quotation_email(
     db.add(log)
     db.commit()
     db.refresh(quotation)
+    record_activity(
+        db, org_id, current_user, "email", "quotation", quotation.id,
+        f"Sent quotation {quotation.quote_number} to {recipient}",
+    )
     return _serialize_quotation(db, quotation)
 
 
@@ -500,10 +520,15 @@ def send_quotation_email(
 def delete_quotation(
     quotation_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_roles("admin", "sales")),
+    org_id: int = Depends(get_active_org_id),
+    current_user: User = Depends(require_roles("admin", "sales")),
 ):
-    quotation = db.get(Quotation, quotation_id)
+    quotation = db.scalar(
+        select(Quotation).where(Quotation.id == quotation_id, Quotation.organization_id == org_id)
+    )
     if not quotation:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quotation not found.")
+    qnum = quotation.quote_number
     db.delete(quotation)
     db.commit()
+    record_activity(db, org_id, current_user, "delete", "quotation", quotation_id, f"Deleted quotation {qnum}")

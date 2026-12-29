@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -871,12 +872,12 @@ function QuotationsInner() {
                             >
                               Reschedule
                             </button>
-                            <a
+                            <Link
                               href={`/customers/${q.customer_id}`}
                               className="text-[var(--text-secondary)] hover:underline"
                             >
                               Customer
-                            </a>
+                            </Link>
                           </div>
                           {rescheduleId === q.id && (
                             <div className="flex gap-1 items-center pt-1">

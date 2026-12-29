@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_active_org_id, get_current_user, require_roles
 from app.database import get_db
-from app.models import Customer, Feedback, User
+from app.models import Customer, Feedback, Product, User
 from app.schemas import FeedbackCreate, FeedbackOut, FeedbackReviewUpdate, FeedbackSummaryOut
 from app.services.events import record_activity
 
@@ -109,6 +109,10 @@ def submit_feedback(
         select(Customer).where(Customer.id == payload.customer_id, Customer.organization_id == org_id)
     ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found.")
+    if payload.product_id is not None and not db.scalar(
+        select(Product).where(Product.id == payload.product_id, Product.organization_id == org_id)
+    ):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found.")
 
     predicted, confidence, needs_review = classify_sentiment(payload.comment, payload.rating)
     fb = Feedback(

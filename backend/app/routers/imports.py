@@ -38,9 +38,17 @@ def _normalize_header(h: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", h.strip().lower()).strip("_")
 
 
+MAX_IMPORT_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
 def _parse_file_rows(upload: UploadFile) -> tuple[list[str], list[dict[str, str]]]:
     filename = (upload.filename or "").lower()
-    raw = upload.file.read()
+    raw = upload.file.read(MAX_IMPORT_BYTES + 1)
+    if len(raw) > MAX_IMPORT_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="Uploaded file exceeds 5 MB limit.",
+        )
     if not raw:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
 

@@ -1,3 +1,4 @@
+import os
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -31,6 +32,7 @@ def login(payload: LoginRequest, response: Response, db: Session = Depends(get_d
         key="access_token",
         value=token,
         httponly=True,
+        secure=bool(os.getenv("VERCEL")),
         samesite="lax",
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )

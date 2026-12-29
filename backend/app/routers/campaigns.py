@@ -181,7 +181,10 @@ def track_click(token: str, db: Session = Depends(get_db)):
         recipient.clicked_at = datetime.now(timezone.utc)
         recipient.campaign.click_count += 1
         db.commit()
-    if recipient.campaign.cta_url:
+    if recipient.campaign.cta_url and (
+        recipient.campaign.cta_url.startswith("https://")
+        or recipient.campaign.cta_url.startswith("http://")
+    ):
         return RedirectResponse(url=recipient.campaign.cta_url)
     return {"status": "clicked", "campaign_id": recipient.campaign_id}
 
@@ -205,9 +208,12 @@ def unsubscribe_by_token(token: str, db: Session = Depends(get_db)):
 def resubscribe_customer(
     customer_id: int,
     db: Session = Depends(get_db),
+    org_id: int = Depends(get_active_org_id),
     _: User = Depends(require_roles("admin", "marketing")),
 ):
-    customer = db.get(Customer, customer_id)
+    customer = db.scalar(
+        select(Customer).where(Customer.id == customer_id, Customer.organization_id == org_id)
+    )
     if not customer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found.")
     customer.is_unsubscribed = False

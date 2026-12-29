@@ -27,6 +27,7 @@ def list_users(
 def create_user(
     payload: UserCreate,
     db: Session = Depends(get_db),
+    org_id: int = Depends(get_active_org_id),
     _: User = Depends(require_roles("admin")),
 ):
     email = payload.email.lower().strip()
@@ -35,6 +36,7 @@ def create_user(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered.")
 
     user = User(
+        organization_id=org_id,
         full_name=payload.full_name.strip(),
         email=email,
         password_hash=hash_password(payload.password),
@@ -52,9 +54,10 @@ def update_user(
     user_id: int,
     payload: UserUpdate,
     db: Session = Depends(get_db),
+    org_id: int = Depends(get_active_org_id),
     current_user: User = Depends(require_roles("admin")),
 ):
-    user = db.get(User, user_id)
+    user = db.scalar(select(User).where(User.id == user_id, User.organization_id == org_id))
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
 
@@ -81,9 +84,10 @@ def update_user(
 def delete_user(
     user_id: int,
     db: Session = Depends(get_db),
+    org_id: int = Depends(get_active_org_id),
     current_user: User = Depends(require_roles("admin")),
 ):
-    user = db.get(User, user_id)
+    user = db.scalar(select(User).where(User.id == user_id, User.organization_id == org_id))
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
     if user.id == current_user.id:

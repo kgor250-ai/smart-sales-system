@@ -177,9 +177,13 @@ def get_dashboard_summary(
 
 
 @router.get("/api/events/stream")
-async def stream_events(token: str = Query(...)):
+async def stream_events(token: str = Query(...), db: Session = Depends(get_db)):
     try:
-        decode_token(token)
+        payload = decode_token(token)
+        sub = payload.get("sub")
+        user = db.get(User, int(sub)) if sub else None
+        if not user or not user.is_active:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive user.")
     except HTTPException as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid stream token.") from exc
 

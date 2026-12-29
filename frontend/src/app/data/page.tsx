@@ -180,6 +180,11 @@ function DataManagementInner() {
   }, [user, activeOrgId, debouncedSearch, toast]);
 
   useEffect(() => {
+    setSelectedIds([]);
+    setPage(1);
+  }, [activeOrgId, tab]);
+
+  useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
@@ -239,6 +244,12 @@ function DataManagementInner() {
   const totalPages = Math.max(1, Math.ceil(enrichedCustomers.length / pageSize));
   const pagedCustomers = enrichedCustomers.slice((page - 1) * pageSize, page * pageSize);
 
+  const sanitizeCsvCell = (val: string | number | null | undefined): string => {
+    const str = String(val ?? "");
+    const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+
   const exportCustomersCsv = () => {
     const rowsToExport =
       selectedIds.length > 0
@@ -246,9 +257,17 @@ function DataManagementInner() {
         : enrichedCustomers;
     const header = "Name,Email,Phone,Company,Segment,Orders,TotalSpend,LastPurchase\n";
     const body = rowsToExport
-      .map(
-        (c) =>
-          `"${c.name}","${c.email}","${c.phone || ""}","${c.company || ""}","${c.segment}",${c.orderCount},${c.totalSpend.toFixed(2)},"${c.lastPurchase || ""}"`
+      .map((c) =>
+        [
+          sanitizeCsvCell(c.name),
+          sanitizeCsvCell(c.email),
+          sanitizeCsvCell(c.phone || ""),
+          sanitizeCsvCell(c.company || ""),
+          sanitizeCsvCell(c.segment),
+          c.orderCount,
+          c.totalSpend.toFixed(2),
+          sanitizeCsvCell(c.lastPurchase || ""),
+        ].join(",")
       )
       .join("\n");
     const blob = new Blob([header + body], { type: "text/csv" });

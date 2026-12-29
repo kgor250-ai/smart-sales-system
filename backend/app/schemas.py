@@ -360,12 +360,26 @@ class CustomerRecommendationsOut(BaseModel):
 CampaignTargetSegment = Literal["All", "High-value", "Regular", "New", "Inactive"]
 
 
+def _validate_http_url(v: str | None) -> str | None:
+    if v is None:
+        return None
+    cleaned = v.strip()
+    if not cleaned:
+        return None
+    if not (cleaned.startswith("https://") or cleaned.startswith("http://")):
+        raise ValueError("URL must start with http:// or https://")
+    return cleaned
+
+
+HttpUrlOptional = Annotated[str | None, AfterValidator(_validate_http_url)]
+
+
 class CampaignCreate(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     subject: str = Field(min_length=2, max_length=255)
     message: str = Field(min_length=2)
     target_segment: CampaignTargetSegment = "All"
-    cta_url: str | None = None
+    cta_url: HttpUrlOptional = None
 
 
 class CampaignRecipientOut(BaseModel):
