@@ -452,7 +452,7 @@ function CampaignsInner() {
                     <td className="px-4 py-3 text-right tabular-nums">{c.open_count}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{c.click_count}</td>
                     <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap text-xs">
-                      {c.status === "Draft" ? (
+                      {c.status === "Draft" || c.status === "Scheduled" ? (
                         <button
                           type="button"
                           onClick={() => setConfirmSendId(c)}

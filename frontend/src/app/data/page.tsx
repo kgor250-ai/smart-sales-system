@@ -98,7 +98,7 @@ function DataManagementInner() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [showSaleForm, setShowSaleForm] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<{
-    type: "customer" | "product";
+    type: "customer" | "product" | "sale";
     id: number;
     label: string;
   } | null>(null);
@@ -437,13 +437,31 @@ function DataManagementInner() {
     }
   };
 
+  const handleUpdateSaleStatus = async (sale: Sale, payment_status: string) => {
+    try {
+      const updated = await apiFetch<Sale>(`/api/sales/${sale.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ payment_status }),
+      });
+      toast(`Payment status updated to ${payment_status}.`, "success");
+      if (drawerSale?.id === sale.id) {
+        setDrawerSale(updated);
+      }
+      await loadAll();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Failed to update payment status", "error");
+    }
+  };
+
   const handleConfirmDelete = async () => {
     if (!confirmDelete) return;
     try {
       const endpoint =
         confirmDelete.type === "customer"
           ? `/api/customers/${confirmDelete.id}`
-          : `/api/products/${confirmDelete.id}`;
+          : confirmDelete.type === "product"
+          ? `/api/products/${confirmDelete.id}`
+          : `/api/sales/${confirmDelete.id}`;
       await apiFetch(endpoint, { method: "DELETE" });
       toast(`${confirmDelete.label} deleted.`, "success");
       if (confirmDelete.type === "customer" && drawerCustomer?.id === confirmDelete.id) {
@@ -451,6 +469,9 @@ function DataManagementInner() {
       }
       if (confirmDelete.type === "product" && drawerProduct?.id === confirmDelete.id) {
         setDrawerProduct(null);
+      }
+      if (confirmDelete.type === "sale" && drawerSale?.id === confirmDelete.id) {
+        setDrawerSale(null);
       }
       setSelectedIds((prev) => prev.filter((id) => id !== confirmDelete.id));
       setConfirmDelete(null);
@@ -1019,6 +1040,7 @@ function DataManagementInner() {
                     <th className="px-4 py-3">Items</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3 text-right">Total</th>
+                    {canEdit && <th className="px-4 py-3 text-right">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-color)]">
@@ -1043,22 +1065,55 @@ function DataManagementInner() {
                       <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">
                         {s.items.map((i) => `${i.product_name} ×${i.quantity}`).join(", ")}
                       </td>
-                      <td className="px-4 py-3">
-                        <Badge
-                          variant={
-                            s.payment_status === "Paid"
-                              ? "success"
-                              : s.payment_status === "Pending"
-                              ? "warning"
-                              : "primary"
-                          }
-                        >
-                          {s.payment_status}
-                        </Badge>
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        {canEdit ? (
+                          <select
+                            aria-label={`Payment status for ${s.sale_number}`}
+                            value={s.payment_status}
+                            onChange={(e) => handleUpdateSaleStatus(s, e.target.value)}
+                            className="input-base px-2 py-1 text-xs"
+                          >
+                            <option value="Paid">Paid</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Partial">Partial</option>
+                          </select>
+                        ) : (
+                          <Badge
+                            variant={
+                              s.payment_status === "Paid"
+                                ? "success"
+                                : s.payment_status === "Pending"
+                                ? "warning"
+                                : "primary"
+                            }
+                          >
+                            {s.payment_status}
+                          </Badge>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right font-semibold tabular-nums">
                         {formatINR(s.total_amount)}
                       </td>
+                      {canEdit && (
+                        <td
+                          className="px-4 py-3 text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfirmDelete({
+                                type: "sale",
+                                id: s.id,
+                                label: s.sale_number,
+                              })
+                            }
+                            className="text-xs font-medium text-[var(--danger)] hover:underline cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -1443,9 +1498,22 @@ function DataManagementInner() {
                 <span className="text-[var(--text-secondary)]">Date</span>
                 <span className="tabular-nums">{drawerSale.sale_date}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between items-center">
                 <span className="text-[var(--text-secondary)]">Payment Status</span>
-                <Badge>{drawerSale.payment_status}</Badge>
+                {canEdit ? (
+                  <select
+                    aria-label="Update payment status"
+                    value={drawerSale.payment_status}
+                    onChange={(e) => handleUpdateSaleStatus(drawerSale, e.target.value)}
+                    className="input-base px-2 py-1 text-xs"
+                  >
+                    <option value="Paid">Paid</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Partial">Partial</option>
+                  </select>
+                ) : (
+                  <Badge>{drawerSale.payment_status}</Badge>
+                )}
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--text-secondary)]">Total</span>
@@ -1469,6 +1537,23 @@ function DataManagementInner() {
                 ))}
               </div>
             </div>
+            {canEdit && (
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setConfirmDelete({
+                      type: "sale",
+                      id: drawerSale.id,
+                      label: drawerSale.sale_number,
+                    })
+                  }
+                  className="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--danger)] text-[var(--danger)] hover:bg-red-50 cursor-pointer"
+                >
+                  Delete Sale
+                </button>
+              </div>
+            )}
           </div>
         )}
       </Drawer>
