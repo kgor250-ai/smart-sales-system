@@ -532,7 +532,9 @@ class DashboardSummaryOut(BaseModel):
     pending_quotations: int
     pending_quotation_value: float
     won_quotations: int
+    won_quotation_value: float = 0.0
     lost_quotations: int
+    lost_quotation_value: float = 0.0
     conversion_rate: float | None
     average_order_value: float
     monthly_growth: float | None

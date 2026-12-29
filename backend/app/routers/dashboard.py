@@ -1,5 +1,5 @@
 import asyncio
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -123,7 +123,12 @@ def get_dashboard_summary(
         db.scalar(select(func.count(Product.id)).where(Product.organization_id == org_id)) or 0
     )
 
-    quotations = list(db.scalars(select(Quotation).where(Quotation.organization_id == org_id)).all())
+    q_stmt = select(Quotation).where(Quotation.organization_id == org_id)
+    if d_start:
+        q_stmt = q_stmt.where(Quotation.created_at >= datetime.combine(d_start, time.min, timezone.utc))
+    if d_end:
+        q_stmt = q_stmt.where(Quotation.created_at <= datetime.combine(d_end, time.max, timezone.utc))
+    quotations = list(db.scalars(q_stmt).all())
     pending_q = [q for q in quotations if q.status == "Pending"]
     won_q = [q for q in quotations if q.status == "Won"]
     lost_q = [q for q in quotations if q.status == "Lost"]
@@ -134,12 +139,22 @@ def get_dashboard_summary(
     inactive_customers = counts.get("Inactive", 0)
     active_customers = total_customers - inactive_customers
 
-    campaigns = list(db.scalars(select(Campaign).where(Campaign.organization_id == org_id)).all())
+    c_stmt = select(Campaign).where(Campaign.organization_id == org_id)
+    if d_start:
+        c_stmt = c_stmt.where(Campaign.created_at >= datetime.combine(d_start, time.min, timezone.utc))
+    if d_end:
+        c_stmt = c_stmt.where(Campaign.created_at <= datetime.combine(d_end, time.max, timezone.utc))
+    campaigns = list(db.scalars(c_stmt).all())
     campaign_sent = sum(c.sent_count for c in campaigns)
     campaign_opens = sum(c.open_count for c in campaigns)
     campaign_clicks = sum(c.click_count for c in campaigns)
 
-    fbs = list(db.scalars(select(Feedback).where(Feedback.organization_id == org_id)).all())
+    f_stmt = select(Feedback).where(Feedback.organization_id == org_id)
+    if d_start:
+        f_stmt = f_stmt.where(Feedback.created_at >= datetime.combine(d_start, time.min, timezone.utc))
+    if d_end:
+        f_stmt = f_stmt.where(Feedback.created_at <= datetime.combine(d_end, time.max, timezone.utc))
+    fbs = list(db.scalars(f_stmt).all())
     pos_fb = sum(1 for f in fbs if f.final_sentiment == "Positive")
     csat = round((pos_fb / len(fbs)) * 100.0, 1) if fbs else None
 
@@ -162,7 +177,9 @@ def get_dashboard_summary(
         pending_quotations=len(pending_q),
         pending_quotation_value=round(sum(q.total_amount for q in pending_q), 2),
         won_quotations=len(won_q),
+        won_quotation_value=round(sum(q.total_amount for q in won_q), 2),
         lost_quotations=len(lost_q),
+        lost_quotation_value=round(sum(q.total_amount for q in lost_q), 2),
         conversion_rate=conversion_rate,
         average_order_value=average_order_value,
         monthly_growth=monthly_growth,

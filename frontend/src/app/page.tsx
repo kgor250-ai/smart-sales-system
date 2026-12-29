@@ -121,14 +121,12 @@ export default function DashboardPage() {
   );
 
   const pendingValue = summary?.pending_quotation_value ?? 0;
-  const wonValue = useMemo(
-    () => quotations.filter((q) => q.status === "Won").reduce((s, q) => s + q.total_amount, 0),
-    [quotations]
-  );
-  const lostValue = useMemo(
-    () => quotations.filter((q) => q.status === "Lost").reduce((s, q) => s + q.total_amount, 0),
-    [quotations]
-  );
+  const wonValue = summary?.won_quotation_value ?? 0;
+  const lostValue = summary?.lost_quotation_value ?? 0;
+  const totalFilteredQuotes =
+    (summary?.pending_quotations || 0) +
+    (summary?.won_quotations || 0) +
+    (summary?.lost_quotations || 0);
 
   const inactiveCustomers = useMemo(
     () => segments?.customers.filter((c) => c.segment === "Inactive") || [],
@@ -265,7 +263,15 @@ export default function DashboardPage() {
             <Calendar className="w-4 h-4 text-[var(--text-secondary)] hidden sm:block" />
             <select
               value={datePreset}
-              onChange={(e) => setDatePreset(e.target.value as DatePreset)}
+              onChange={(e) => {
+                const next = e.target.value as DatePreset;
+                setDatePreset(next);
+                if (next === "today" || next === "yesterday" || next === "7d" || next === "30d") {
+                  setGranularity("daily");
+                } else if (next === "all" || next === "this_year" || next === "last_month") {
+                  setGranularity("monthly");
+                }
+              }}
               aria-label="Dashboard date range"
               className="input-base px-3 py-1.5 font-medium"
             >
@@ -706,7 +712,9 @@ export default function DashboardPage() {
                     },
                   ].map((st) => {
                     const pct =
-                      quotations.length > 0 ? Math.round((st.count / quotations.length) * 100) : 0;
+                      totalFilteredQuotes > 0
+                        ? Math.round((st.count / totalFilteredQuotes) * 100)
+                        : 0;
                     return (
                       <div key={st.label} className="space-y-1.5">
                         <div className="flex justify-between text-xs">

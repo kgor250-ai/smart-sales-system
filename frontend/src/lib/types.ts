@@ -306,7 +306,9 @@ export interface DashboardSummary {
   pending_quotations: number;
   pending_quotation_value: number;
   won_quotations: number;
+  won_quotation_value?: number;
   lost_quotations: number;
+  lost_quotation_value?: number;
   conversion_rate: number | null;
   average_order_value: number;
   monthly_growth: number | null;

@@ -368,6 +368,8 @@ def _populate_demo_org(db: Session, demo_org_id: int, acting_user: User | None) 
         disc_pct = float(rng.choice([0, 0, 5, 10]))
         disc_amt = round(sub * (disc_pct / 100.0), 2)
         tot = round(sub - disc_amt, 2)
+        created_days_ago = 0 if q_idx <= 12 else (1 if q_idx <= 22 else rng.randint(2, 180))
+        q_created = now - timedelta(days=created_days_ago)
         quotes_list.append(
             Quotation(
                 organization_id=demo_org_id,
@@ -383,6 +385,8 @@ def _populate_demo_org(db: Session, demo_org_id: int, acting_user: User | None) 
                 follow_up_notes=fu_note,
                 notes="GST extra as applicable. Standard 14-day validity.",
                 created_by=sales_reps[q_idx % len(sales_reps)].id,
+                created_at=q_created,
+                updated_at=q_created,
                 items=[
                     QuotationItem(
                         product_id=prod.id,
