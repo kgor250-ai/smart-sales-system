@@ -2,10 +2,8 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, getActiveOrgId, getToken, setActiveOrgId, setToken } from "@/lib/api";
+import { apiFetch, getActiveOrgId, getApiBase, getToken, setActiveOrgId, setToken } from "@/lib/api";
 import type { Organization, User } from "@/lib/types";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 interface AuthContextValue {
   user: User | null;
@@ -71,7 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const token = getToken();
     if (!user || !token) return;
 
-    const es = new EventSource(`${API_BASE}/api/events/stream?token=${encodeURIComponent(token)}`);
+    const es = new EventSource(`${getApiBase()}/api/events/stream?token=${encodeURIComponent(token)}`);
     es.onmessage = (evt) => {
       try {
         const parsed = JSON.parse(evt.data);

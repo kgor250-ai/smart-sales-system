@@ -7,11 +7,9 @@ import { AppShell } from "@/components/AppShell";
 import { Badge, ConfirmDialog, EmptyState } from "@/components/ui/Primitives";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getApiBase } from "@/lib/api";
 import { useRealtimeSync } from "@/lib/useRealtimeSync";
 import type { Campaign, CampaignPreview } from "@/lib/types";
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
 function CampaignsInner() {
   const { user, activeOrgId } = useAuth();
@@ -468,7 +466,7 @@ function CampaignsInner() {
                               type="button"
                               onClick={() =>
                                 void simulateEvent(
-                                  `${API_BASE}/api/campaigns/track/open/${c.recipients[0].tracking_token}`,
+                                  `${getApiBase()}/api/campaigns/track/open/${c.recipients[0].tracking_token}`,
                                   "Test open"
                                 )
                               }
@@ -480,7 +478,7 @@ function CampaignsInner() {
                               type="button"
                               onClick={() =>
                                 void simulateEvent(
-                                  `${API_BASE}/api/campaigns/track/click/${c.recipients[0].tracking_token}`,
+                                  `${getApiBase()}/api/campaigns/track/click/${c.recipients[0].tracking_token}`,
                                   "Test click"
                                 )
                               }
@@ -492,7 +490,7 @@ function CampaignsInner() {
                               type="button"
                               onClick={() =>
                                 void simulateEvent(
-                                  `${API_BASE}/api/campaigns/unsubscribe/${c.recipients[0].tracking_token}`,
+                                  `${getApiBase()}/api/campaigns/unsubscribe/${c.recipients[0].tracking_token}`,
                                   `Unsubscribed ${c.recipients[0].recipient_email}`
                                 )
                               }

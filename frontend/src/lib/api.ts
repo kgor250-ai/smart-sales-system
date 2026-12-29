@@ -1,4 +1,14 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+export function getApiBase(): string {
+  if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL;
+  if (
+    typeof window !== "undefined" &&
+    window.location.hostname !== "localhost" &&
+    window.location.hostname !== "127.0.0.1"
+  ) {
+    return "";
+  }
+  return "http://127.0.0.1:8000";
+}
 
 const TOKEN_KEY = "smart_sales_token";
 const ORG_KEY = "smart_sales_org_id";
@@ -46,7 +56,7 @@ export async function apiFetch<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${getApiBase()}${path}`, {
     ...options,
     headers,
     credentials: "include",
@@ -74,7 +84,7 @@ export async function downloadFile(path: string, filename: string): Promise<void
     headers.set("Authorization", `Bearer ${token}`);
   }
   headers.set("X-Organization-Id", String(orgId));
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${getApiBase()}${path}`, {
     headers,
     credentials: "include",
   });

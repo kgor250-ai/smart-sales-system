@@ -2,9 +2,20 @@ import os
 from functools import lru_cache
 
 
+def _default_database_url() -> str:
+    url = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL") or ""
+    if url:
+        if url.startswith("postgres://"):
+            return "postgresql://" + url[len("postgres://"):]
+        return url
+    if os.getenv("VERCEL"):
+        return "sqlite:////tmp/smart_sales.db"
+    return "sqlite:///./smart_sales.db"
+
+
 class Settings:
     APP_NAME: str = "Smart Sales System"
-    DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./smart_sales.db")
+    DATABASE_URL: str = _default_database_url()
     JWT_SECRET: str = os.getenv("JWT_SECRET", "dev-smart-sales-secret-change-in-prod-2026")
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "720"))
