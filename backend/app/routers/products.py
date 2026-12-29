@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
 from app.auth import get_active_org_id, get_current_user, require_roles
 from app.database import get_db
-from app.models import Product, User
+from app.models import Feedback, Product, QuotationItem, SaleItem, User
 from app.schemas import ProductCreate, ProductOut, ProductUpdate
 from app.services.events import record_activity
 
@@ -120,6 +120,9 @@ def delete_product(
     if not product:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found.")
     name = product.name
+    db.execute(update(SaleItem).where(SaleItem.product_id == product_id).values(product_id=None))
+    db.execute(update(QuotationItem).where(QuotationItem.product_id == product_id).values(product_id=None))
+    db.execute(update(Feedback).where(Feedback.product_id == product_id).values(product_id=None))
     db.delete(product)
     db.commit()
     record_activity(db, org_id, current_user, "delete", "product", product_id, f"Deleted product {name}")

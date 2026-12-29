@@ -11,7 +11,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_active_org_id, require_roles
@@ -529,6 +529,7 @@ def delete_quotation(
     if not quotation:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quotation not found.")
     qnum = quotation.quote_number
+    db.execute(update(Sale).where(Sale.quotation_id == quotation_id).values(quotation_id=None))
     db.delete(quotation)
     db.commit()
     record_activity(db, org_id, current_user, "delete", "quotation", quotation_id, f"Deleted quotation {qnum}")

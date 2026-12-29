@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.auth import get_active_org_id, get_current_user, require_roles
 from app.database import get_db
-from app.models import Customer, User
+from app.models import CampaignRecipient, Customer, Feedback, User
 from app.schemas import CustomerCreate, CustomerOut, CustomerUpdate
 from app.services.events import record_activity
 
@@ -128,6 +128,8 @@ def delete_customer(
     if not customer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found.")
     name = customer.name
+    db.execute(delete(CampaignRecipient).where(CampaignRecipient.customer_id == customer_id))
+    db.execute(update(Feedback).where(Feedback.customer_id == customer_id).values(customer_id=None))
     db.delete(customer)
     db.commit()
     record_activity(db, org_id, current_user, "delete", "customer", customer_id, f"Deleted customer {name}")

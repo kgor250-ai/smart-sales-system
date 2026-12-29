@@ -455,26 +455,28 @@ function DataManagementInner() {
 
   const handleConfirmDelete = async () => {
     if (!confirmDelete) return;
+    const target = confirmDelete;
     try {
       const endpoint =
-        confirmDelete.type === "customer"
-          ? `/api/customers/${confirmDelete.id}`
-          : confirmDelete.type === "product"
-          ? `/api/products/${confirmDelete.id}`
-          : `/api/sales/${confirmDelete.id}`;
+        target.type === "customer"
+          ? `/api/customers/${target.id}`
+          : target.type === "product"
+          ? `/api/products/${target.id}`
+          : `/api/sales/${target.id}`;
       await apiFetch(endpoint, { method: "DELETE" });
-      toast(`${confirmDelete.label} deleted.`, "success");
-      if (confirmDelete.type === "customer" && drawerCustomer?.id === confirmDelete.id) {
-        setDrawerCustomer(null);
+      if (target.type === "customer") {
+        setCustomers((prev) => prev.filter((c) => c.id !== target.id));
+        if (drawerCustomer?.id === target.id) setDrawerCustomer(null);
+      } else if (target.type === "product") {
+        setProducts((prev) => prev.filter((p) => p.id !== target.id));
+        if (drawerProduct?.id === target.id) setDrawerProduct(null);
+      } else {
+        setSales((prev) => prev.filter((s) => s.id !== target.id));
+        if (drawerSale?.id === target.id) setDrawerSale(null);
       }
-      if (confirmDelete.type === "product" && drawerProduct?.id === confirmDelete.id) {
-        setDrawerProduct(null);
-      }
-      if (confirmDelete.type === "sale" && drawerSale?.id === confirmDelete.id) {
-        setDrawerSale(null);
-      }
-      setSelectedIds((prev) => prev.filter((id) => id !== confirmDelete.id));
+      setSelectedIds((prev) => prev.filter((id) => id !== target.id));
       setConfirmDelete(null);
+      toast(`${target.label} deleted.`, "success");
       await loadAll();
     } catch (err) {
       toast(err instanceof Error ? err.message : "Delete failed", "error");
