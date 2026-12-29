@@ -242,7 +242,8 @@ function DataManagementInner() {
   }, [customers, segmentMap, quotations, segmentFilter, sortBy, sortDir]);
 
   const totalPages = Math.max(1, Math.ceil(enrichedCustomers.length / pageSize));
-  const pagedCustomers = enrichedCustomers.slice((page - 1) * pageSize, page * pageSize);
+  const currentPage = Math.min(page, totalPages);
+  const pagedCustomers = enrichedCustomers.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const sanitizeCsvCell = (val: string | number | null | undefined): string => {
     const str = String(val ?? "");
@@ -878,21 +879,21 @@ function DataManagementInner() {
               {totalPages > 1 && (
                 <div className="px-4 py-3 border-t border-[var(--border-color)] flex items-center justify-between text-xs text-[var(--text-secondary)]">
                   <span>
-                    Page {page} of {totalPages} ({enrichedCustomers.length} customers)
+                    Page {currentPage} of {totalPages} ({enrichedCustomers.length} customers)
                   </span>
                   <div className="flex gap-1.5">
                     <button
                       type="button"
-                      disabled={page <= 1}
-                      onClick={() => setPage((p) => p - 1)}
+                      disabled={currentPage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
                       className="btn-secondary px-2.5 py-1 disabled:opacity-40 cursor-pointer"
                     >
                       Prev
                     </button>
                     <button
                       type="button"
-                      disabled={page >= totalPages}
-                      onClick={() => setPage((p) => p + 1)}
+                      disabled={currentPage >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                       className="btn-secondary px-2.5 py-1 disabled:opacity-40 cursor-pointer"
                     >
                       Next
