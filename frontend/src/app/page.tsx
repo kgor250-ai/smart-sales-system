@@ -10,8 +10,8 @@ import {
   ArrowUpRight,
   Calendar,
   CheckCircle2,
-  DollarSign,
   FileText,
+  IndianRupee,
   Mail,
   MessageSquareHeart,
   Sparkles,
@@ -309,7 +309,7 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-[var(--text-secondary)]">Total Revenue</span>
               <div className="w-8 h-8 rounded-lg bg-[#F0FDFA] text-[#0F766E] flex items-center justify-center">
-                <DollarSign className="w-4 h-4" />
+                <IndianRupee className="w-4 h-4" />
               </div>
             </div>
             {loading || !summary ? (
@@ -531,7 +531,7 @@ export default function DashboardPage() {
 
             {coords.length === 0 ? (
               <EmptyState
-                icon={DollarSign}
+                icon={IndianRupee}
                 title="No revenue history in this range"
                 description="Record a sale or adjust the date filter to view revenue trends."
               />
