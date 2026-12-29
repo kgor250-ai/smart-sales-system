@@ -112,6 +112,7 @@ function CampaignsInner() {
   const simulateEvent = async (url: string, label: string) => {
     await fetch(url, { method: "GET", redirect: "manual" });
     toast(`${label} recorded.`, "info");
+    window.dispatchEvent(new CustomEvent("smart-sales:sync", { detail: { path: url } }));
     await loadCampaigns();
   };
 

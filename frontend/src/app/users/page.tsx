@@ -7,10 +7,11 @@ import { Badge, Skeleton } from "@/components/ui/Primitives";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
+import { useRealtimeSync } from "@/lib/useRealtimeSync";
 import type { RoleType, User } from "@/lib/types";
 
 export default function UsersPage() {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, activeOrgId } = useAuth();
   const { toast } = useToast();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,7 +32,7 @@ export default function UsersPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [activeOrgId, toast]);
 
   useEffect(() => {
     if (currentUser?.role === "admin") {
@@ -40,6 +41,8 @@ export default function UsersPage() {
       setLoading(false);
     }
   }, [currentUser, loadUsers]);
+
+  useRealtimeSync(loadUsers);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();

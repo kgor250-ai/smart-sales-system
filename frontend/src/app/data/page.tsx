@@ -446,6 +446,13 @@ function DataManagementInner() {
           : `/api/products/${confirmDelete.id}`;
       await apiFetch(endpoint, { method: "DELETE" });
       toast(`${confirmDelete.label} deleted.`, "success");
+      if (confirmDelete.type === "customer" && drawerCustomer?.id === confirmDelete.id) {
+        setDrawerCustomer(null);
+      }
+      if (confirmDelete.type === "product" && drawerProduct?.id === confirmDelete.id) {
+        setDrawerProduct(null);
+      }
+      setSelectedIds((prev) => prev.filter((id) => id !== confirmDelete.id));
       setConfirmDelete(null);
       await loadAll();
     } catch (err) {

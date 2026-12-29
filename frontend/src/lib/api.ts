@@ -62,7 +62,12 @@ export async function apiFetch<T>(
     credentials: "include",
   });
 
+  const method = (options.method || "GET").toUpperCase();
+
   if (res.status === 204) {
+    if (typeof window !== "undefined" && method !== "GET") {
+      window.dispatchEvent(new CustomEvent("smart-sales:sync", { detail: { path, method } }));
+    }
     return undefined as T;
   }
 
@@ -72,6 +77,9 @@ export async function apiFetch<T>(
       (data && (data.detail || data.message)) ||
       `Request failed with status ${res.status}`;
     throw new Error(typeof message === "string" ? message : JSON.stringify(message));
+  }
+  if (typeof window !== "undefined" && method !== "GET") {
+    window.dispatchEvent(new CustomEvent("smart-sales:sync", { detail: { path, method } }));
   }
   return data as T;
 }
