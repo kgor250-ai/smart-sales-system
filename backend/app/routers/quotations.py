@@ -229,6 +229,22 @@ def create_quotation(
     if not customer:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found.")
 
+    if payload.valid_until and payload.valid_until < date.today():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Expiry date (Valid Until) cannot be in the past.",
+        )
+    if payload.follow_up_date and payload.follow_up_date < date.today():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Follow-up date cannot be in the past.",
+        )
+    if payload.valid_until and payload.follow_up_date and payload.follow_up_date > payload.valid_until:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Follow-up date must be on or before the quotation expiry date.",
+        )
+
     items, subtotal, discount_amount, total_amount = _build_items_and_totals(
         db, payload.items, payload.discount_percent, org_id
     )
@@ -287,8 +303,18 @@ def update_quotation(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Customer not found.")
         quotation.customer_id = customer.id
     if payload.valid_until is not None:
+        if payload.valid_until < date.today():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Expiry date (Valid Until) cannot be in the past.",
+            )
         quotation.valid_until = payload.valid_until
     if payload.follow_up_date is not None:
+        if payload.follow_up_date < date.today():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Follow-up date cannot be in the past.",
+            )
         quotation.follow_up_date = payload.follow_up_date
     if payload.follow_up_notes is not None:
         quotation.follow_up_notes = payload.follow_up_notes.strip() or None
